@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>The Wheel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --rose: #e84057;
+    --rose-soft: #c2185b;
+    --rose-glow: rgba(232, 64, 87, 0.3);
+    --gold: #d4a853;
+    --gold-dim: rgba(212, 168, 83, 0.15);
+    --text: #f0ece4;
+    --text-dim: rgba(240, 236, 228, 0.45);
+    --text-mid: rgba(240, 236, 228, 0.7);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 15%, rgba(232,64,87,0.07) 0%, transparent 55%),
+      radial-gradient(ellipse at 75% 85%, rgba(212,168,83,0.05) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 460px;
+    padding: 28px 20px 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: linear-gradient(135deg, var(--text) 40%, var(--gold) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .header p {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-top: 4px;
+    font-weight: 300;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ── Spice Toggle ── */
+  .spice-bar {
+    display: flex;
+    gap: 6px;
+    margin: 18px 0 22px;
+    background: var(--surface);
+    border-radius: 30px;
+    padding: 4px;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+  .spice-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 400;
+    padding: 8px 18px;
+    border-radius: 26px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    letter-spacing: 0.04em;
+  }
+  .spice-btn.active {
+    background: var(--rose);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 16px var(--rose-glow);
+  }
+  .spice-btn:not(.active):hover {
+    color: var(--text-mid);
+  }
+
+  /* ── Wheel Container ── */
+  .wheel-area {
+    position: relative;
+    width: 310px;
+    height: 310px;
+    margin-bottom: 24px;
+  }
+
+  .wheel-pointer {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 28px solid var(--gold);
+    filter: drop-shadow(0 2px 8px rgba(212,168,83,0.5));
+    transition: filter 0.2s;
+  }
+  .spinning .wheel-pointer {
+    filter: drop-shadow(0 2px 16px rgba(212,168,83,0.9));
+  }
+
+  .wheel-outer {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    padding: 6px;
+    background: conic-gradient(from 0deg, var(--gold), var(--rose-soft), var(--gold), var(--rose-soft), var(--gold));
+    box-shadow: 0 0 40px rgba(232,64,87,0.15), 0 0 80px rgba(212,168,83,0.08);
+    transition: box-shadow 0.4s;
+  }
+  .spinning .wheel-outer {
+    box-shadow: 0 0 60px var(--rose-glow), 0 0 120px rgba(212,168,83,0.15);
+  }
+
+  .wheel-svg-wrap {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .wheel-svg {
+    width: 100%;
+    height: 100%;
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+  }
+  .wheel-svg.no-transition {
+    transition: none;
+  }
+
+  .wheel-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 62px; height: 62px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 3px solid var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+    box-shadow: 0 0 20px rgba(0,0,0,0.6);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .wheel-center:hover {
+    transform: translate(-50%, -50%) scale(1.08);
+    box-shadow: 0 0 30px var(--rose-glow);
+  }
+  .wheel-center:active {
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  .wheel-center span {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .spinning .wheel-center {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  /* ── Result Card ── */
+  .result-card {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .result-card.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .result-category {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--rose);
+    margin-bottom: 12px;
+  }
+  .result-prompt {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.35rem;
+    line-height: 1.5;
+    font-weight: 400;
+    color: var(--text);
+    max-width: 340px;
+  }
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn {
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 28px;
+    padding: 10px 24px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .btn-respin {
+    background: var(--surface2);
+    color: var(--text-mid);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .btn-respin:hover { background: #252525; color: var(--text); }
+  .btn-lock {
+    background: var(--gold);
+    color: #0a0a0a;
+  }
+  .btn-lock:hover { background: #e0b963; }
+
+  /* ── Saved List ── */
+  .saved-section {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .saved-header {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: none;
+  }
+  .saved-header.visible { display: block; }
+  .saved-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .saved-item {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    animation: fadeUp 0.4s ease forwards;
+  }
+  .saved-item-text {
+    font-size: 0.88rem;
+    color: var(--text-mid);
+    font-weight: 300;
+  }
+  .saved-item-cat {
+    font-size: 0.62rem;
+    color: var(--rose);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    margin-left: 12px;
+  }
+  .saved-remove {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1rem;
+    cursor: pointer;
+    margin-left: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+  .saved-remove:hover { color: var(--rose); }
+
+  /* ── Edit Drawer ── */
+  .edit-toggle {
+    margin-top: 24px;
+    background: none;
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 20px;
+    border-radius: 24px;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .edit-toggle:hover { border-color: rgba(255,255,255,0.15); color: var(--text-mid); }
+
+  .edit-drawer {
+    width: 100%;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.5s ease, margin 0.3s ease;
+    margin-top: 0;
+  }
+  .edit-drawer.open {
+    max-height: 2000px;
+    margin-top: 20px;
+  }
+  .edit-drawer-inner {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 14px;
+    padding: 20px 16px;
+  }
+  .edit-cat-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+  .edit-cat-title:first-child { margin-top: 0; }
+  .edit-prompt-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .edit-prompt-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .edit-prompt-input:focus { border-color: var(--rose); }
+  .edit-del-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 4px;
+    transition: color 0.2s;
+    flex-shrink: 0;
+  }
+  .edit-del-btn:hover { color: var(--rose); }
+  .edit-add-btn {
+    background: none;
+    border: 1px dashed rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: var(--text-dim);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.78rem;
+    padding: 7px 14px;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: all 0.2s;
+    width: 100%;
+    text-align: center;
+  }
+  .edit-add-btn:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>The Wheel</h1>
+    <p>Spin &middot; Dare &middot; Capture</p>
+  </div>
+
+  <!-- Spice Level -->
+  <div class="spice-bar">
+    <button class="spice-btn active" data-level="mild">Mild</button>
+    <button class="spice-btn" data-level="medium">Medium</button>
+    <button class="spice-btn" data-level="hot">Hot</button>
+  </div>
+
+  <!-- Wheel -->
+  <div class="wheel-area" id="wheelArea">
+    <div class="wheel-pointer"></div>
+    <div class="wheel-outer">
+      <div class="wheel-svg-wrap">
+        <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 300 300"></svg>
+        <div class="wheel-center" id="spinBtn"><span>Spin</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-category" id="resultCat"></div>
+    <div class="result-prompt" id="resultPrompt"></div>
+    <div class="result-actions">
+      <button class="btn btn-respin" id="respinBtn">Re-spin</button>
+      <button class="btn btn-lock" id="lockBtn">Save ♥</button>
+    </div>
+  </div>
+
+  <!-- Saved -->
+  <div class="saved-section">
+    <div class="saved-header" id="savedHeader">Saved picks</div>
+    <div class="saved-list" id="savedList"></div>
+  </div>
+
+  <!-- Edit Toggle -->
+  <button class="edit-toggle" id="editToggle">Customise prompts</button>
+  <div class="edit-drawer" id="editDrawer"></div>
+</div>
+
+<script>
+// ── Prompt Data ──
+const defaultPrompts = {
+  "Playful Tease": {
+    mild: [
+      "Cute over-the-shoulder glance in your favourite top",
+      "Blow a kiss at the camera with a wink",
+      "Peek out from behind a door, just your face showing",
+      "Strike a silly model pose in the mirror"
+    ],
+    medium: [
+      "Hair toss mid-laugh — catch the moment",
+      "One strap slipping off the shoulder, look surprised",
+      "Wrapped in a scarf and nothing else visible",
+      "Pillow fight freeze-frame action shot"
+    ],
+    hot: [
+      "Silhouette in the doorway, backlit only",
+      "Tangled in the sheets, just eyes and smile showing",
+      "Steam on the mirror, trace a heart with your finger",
+      "Lying on your front, ankles crossed in the air, looking back"
+    ]
+  },
+  "Bold & Confident": {
+    mild: [
+      "Power pose in your sharpest outfit",
+      "Sunglasses on, chin up, zero apologies",
+      "Leaning against the wall, arms crossed, smirk on",
+      "Coffee in hand, morning light, owning it"
+    ],
+    medium: [
+      "Your favourite heels and that look that says 'I know'",
+      "Oversized blazer, nothing underneath hinted at",
+      "Hand on hip, head tilted, fierce eye contact",
+      "Sitting on the edge of the bed, one leg crossed"
+    ],
+    hot: [
+      "Red lipstick, finger on your lips, eyes daring",
+      "Looking straight at the camera like you have a secret",
+      "Candlelight only, your best angle, let the shadows do the work",
+      "Hair down, chin up, total main character energy"
+    ]
+  },
+  "Intimate": {
+    mild: [
+      "Close-up of your smile with soft lighting",
+      "Hands cradling a mug, cosy vibes, eyes at the lens",
+      "Snuggled in an oversized hoodie, sleepy look",
+      "Soft golden-hour glow on your face"
+    ],
+    medium: [
+      "Bare shoulders, soft sheets, morning light",
+      "Close-up of your collarbone, moody lighting",
+      "White shirt, slightly unbuttoned, relaxed and natural",
+      "Fresh out the shower, towel wrapped, hair damp"
+    ],
+    hot: [
+      "Lying in soft light, eyes half-closed, completely relaxed",
+      "Just your back and the curve of your spine in low light",
+      "Under the covers, only your eyes and the arch of your brow visible",
+      "Bathtub silhouette, tasteful and artistic"
+    ]
+  },
+  "Surprise Me": {
+    mild: [
+      "Recreate your favourite movie poster pose",
+      "Outfit of the day but make it a fashion editorial",
+      "Your best 'caught off guard but still cute' face",
+      "Hold something random and model with it seriously"
+    ],
+    medium: [
+      "Blindfolded, hands out, like you're feeling for something",
+      "Shot from below looking up — drama queen angle",
+      "Black and white mood, hand in your hair, look away",
+      "Two-shot sequence: innocent face then mischievous face"
+    ],
+    hot: [
+      "Pick your own adventure — surprise me back",
+      "Recreate a classic painting pose, your way",
+      "Slow reveal — three pics, each showing a little more attitude",
+      "Your absolute favourite angle, lighting of your choice, full creative control"
+    ]
+  }
+};
+
+let prompts = JSON.parse(JSON.stringify(defaultPrompts));
+let currentLevel = 'mild';
+let categories = Object.keys(prompts);
+let spinning = false;
+let currentRotation = 0;
+let currentResult = null;
+let saved = [];
+
+// ── Wheel Colors ──
+const segColors = ['#c2185b', '#8e1a3a', '#a33050', '#6b1530', '#d4a853', '#9a7b3c', '#e84057', '#7a2940'];
+
+function drawWheel() {
+  categories = Object.keys(prompts);
+  const n = categories.length;
+  const svg = document.getElementById('wheelSvg');
+  svg.innerHTML = '';
+  const cx = 150, cy = 150, r = 149;
+
+  categories.forEach((cat, i) => {
+    const startAngle = (i / n) * 2 * Math.PI - Math.PI / 2;
+    const endAngle = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const largeArc = (endAngle - startAngle > Math.PI) ? 1 : 0;
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${largeArc},1 ${x2},${y2} Z`);
+    path.setAttribute('fill', segColors[i % segColors.length]);
+    svg.appendChild(path);
+
+    // Label
+    const midAngle = (startAngle + endAngle) / 2;
+    const labelR = r * 0.62;
+    const lx = cx + labelR * Math.cos(midAngle);
+    const ly = cy + labelR * Math.sin(midAngle);
+    const angleDeg = (midAngle * 180 / Math.PI);
+
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    text.setAttribute('x', lx);
+    text.setAttribute('y', ly);
+    text.setAttribute('text-anchor', 'middle');
+    text.setAttribute('dominant-baseline', 'middle');
+    text.setAttribute('fill', '#f0ece4');
+    text.setAttribute('font-family', 'Playfair Display, serif');
+    text.setAttribute('font-size', n <= 4 ? '13' : '11');
+    text.setAttribute('font-weight', '700');
+    text.setAttribute('transform', `rotate(${angleDeg}, ${lx}, ${ly})`);
+    text.textContent = cat.length > 14 ? cat.slice(0, 12) + '…' : cat;
+    svg.appendChild(text);
+  });
+}
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  document.getElementById('wheelArea').classList.add('spinning');
+  document.getElementById('resultCard').classList.remove('visible');
+
+  const n = categories.length;
+  const segAngle = 360 / n;
+  const chosenIndex = Math.floor(Math.random() * n);
+
+  // The pointer is at the top (0°/360°). We need the chosen segment's center at the top.
+  // Segment i center is at (i + 0.5) * segAngle degrees in wheel space.
+  const segCenter = (chosenIndex + 0.5) * segAngle;
+  // We want segCenter to be at 0° (top), so rotate by (360 - segCenter), plus full spins
+  const extraSpins = 5 + Math.floor(Math.random() * 3);
+  const targetRotation = currentRotation + extraSpins * 360 + (360 - segCenter) - (currentRotation % 360);
+
+  const svg = document.getElementById('wheelSvg');
+  svg.classList.remove('no-transition');
+  svg.style.transform = `rotate(${targetRotation}deg)`;
+  currentRotation = targetRotation;
+
+  const cat = categories[chosenIndex];
+  const levelPrompts = prompts[cat][currentLevel] || prompts[cat]['mild'] || [];
+  const prompt = levelPrompts.length > 0
+    ? levelPrompts[Math.floor(Math.random() * levelPrompts.length)]
+    : 'No prompts yet — add some below!';
+
+  setTimeout(() => {
+    spinning = false;
+    document.getElementById('wheelArea').classList.remove('spinning');
+    currentResult = { category: cat, prompt: prompt };
+    document.getElementById('resultCat').textContent = cat;
+    document.getElementById('resultPrompt').textContent = prompt;
+    document.getElementById('resultCard').classList.add('visible');
+  }, 4200);
+}
+
+function lockResult() {
+  if (!currentResult) return;
+  saved.push({ ...currentResult });
+  renderSaved();
+}
+
+function renderSaved() {
+  const list = document.getElementById('savedList');
+  const header = document.getElementById('savedHeader');
+  header.classList.toggle('visible', saved.length > 0);
+  list.innerHTML = '';
+  saved.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'saved-item';
+    div.innerHTML = `
+      <span class="saved-item-text">${item.prompt}</span>
+      <span class="saved-item-cat">${item.category}</span>
+      <button class="saved-remove" data-i="${i}">&times;</button>
+    `;
+    list.appendChild(div);
+  });
+  list.querySelectorAll('.saved-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      saved.splice(parseInt(btn.dataset.i), 1);
+      renderSaved();
+    });
+  });
+}
+
+// ── Spice Level ──
+document.querySelectorAll('.spice-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.spice-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLevel = btn.dataset.level;
+  });
+});
+
+// ── Spin / Respin ──
+document.getElementById('spinBtn').addEventListener('click', spin);
+document.getElementById('respinBtn').addEventListener('click', spin);
+document.getElementById('lockBtn').addEventListener('click', lockResult);
+
+// ── Edit Drawer ──
+function renderEditDrawer() {
+  const drawer = document.getElementById('editDrawer');
+  let html = '<div class="edit-drawer-inner">';
+  categories.forEach(cat => {
+    html += `<div class="edit-cat-title">${cat}</div>`;
+    const levels = ['mild', 'medium', 'hot'];
+    levels.forEach(lvl => {
+      if (!prompts[cat][lvl]) prompts[cat][lvl] = [];
+      prompts[cat][lvl].forEach((p, pi) => {
+        html += `<div class="edit-prompt-row">
+          <input class="edit-prompt-input" data-cat="${cat}" data-lvl="${lvl}" data-i="${pi}" value="${p.replace(/"/g, '&quot;')}">
+          <button class="edit-del-btn" data-cat="${cat}" data-lvl="${lvl}" data-i="${pi}">&times;</button>
+        </div>`;
+      });
+      html += `<button class="edit-add-btn" data-cat="${cat}" data-lvl="${lvl}">+ Add ${lvl}</button>`;
+    });
+  });
+  html += '</div>';
+  drawer.innerHTML = html;
+
+  // Bind events
+  drawer.querySelectorAll('.edit-prompt-input').forEach(input => {
+    input.addEventListener('change', () => {
+      const { cat, lvl, i } = input.dataset;
+      prompts[cat][lvl][parseInt(i)] = input.value;
+    });
+  });
+  drawer.querySelectorAll('.edit-del-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const { cat, lvl, i } = btn.dataset;
+      prompts[cat][lvl].splice(parseInt(i), 1);
+      renderEditDrawer();
+    });
+  });
+  drawer.querySelectorAll('.edit-add-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const { cat, lvl } = btn.dataset;
+      prompts[cat][lvl].push('New prompt…');
+      renderEditDrawer();
+    });
+  });
+}
+
+document.getElementById('editToggle').addEventListener('click', () => {
+  const drawer = document.getElementById('editDrawer');
+  const isOpen = drawer.classList.toggle('open');
+  if (isOpen) renderEditDrawer();
+});
+
+// ── Init ──
+drawWheel();
+</script>
+</body>
+</html>
